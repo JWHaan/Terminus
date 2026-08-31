@@ -1,70 +1,40 @@
 # Terminus
 
-A local web app prototype for students. It lets you upload course handouts, extracts deadlines/exams, creates checklist tasks, and reshuffles the study calendar when your available study time changes.
+Agentic student planner: upload a course handout (PDF / DOCX / TXT / MD) and Terminus extracts
+deadlines and exams, builds a per-deliverable checklist, lays out study blocks on a calendar, and
+exports to `.ics`. An optional tool-calling agent (Agnes AI) can answer questions about your plan and
+mutate it for you.
 
-## Features
+This repo is being re-platformed from the original local **Streamlit** app to **Next.js (App Router)
++ serverless Postgres**, deployable on Vercel. See
+[`docs/plans/2026-08-31-nextjs-replatform.md`](docs/plans/2026-08-31-nextjs-replatform.md).
 
-- Upload PDF, DOCX, TXT, or MD course handouts.
-- Extract assignments, quizzes, exams, presentations, labs, and deadlines.
-- Generate progress-check checklist items for each deliverable.
-- Calendar view with deadline cards and study blocks.
-- Change available study hours for a day and automatically reshuffle unfinished work.
-- Mark checklist items as `todo`, `doing`, or `done`.
-- Export deadlines and planned study blocks as an `.ics` calendar file.
-- Uses Agnes AI (Agnes 2.0 Flash) structured outputs when `AGNES_API_KEY` is set.
-- Has a simple regex fallback if no API key is available.
+## Architecture (target)
 
-## Folder structure
+- **Frontend:** Next.js 15 App Router + React 19 + Tailwind.
+- **API:** Route Handlers under `src/app/api/*` (extract, reschedule, agent, ics, events).
+- **LLM:** Agnes AI (`agnes-2.5-flash`), OpenAI-compatible gateway at `https://apihub.agnes-ai.com/v1`.
+- **Data:** Neon serverless Postgres via Drizzle ORM (replaces the old local SQLite `terminus.db`).
+- **Hosting:** Vercel (auto-deploys `main`; per-PR Preview builds).
 
-```text
-terminus/
-  app.py             # Streamlit UI
-  ai.py              # Agnes AI extraction + reschedule explanation
-  parser_utils.py    # PDF/DOCX/TXT text extraction and fallback parser
-  scheduler.py       # deterministic rescheduling algorithm
-  storage.py         # SQLite storage
-  requirements.txt
-  .env.example
-```
-
-## Setup
+## Local dev
 
 ```bash
-cd terminus
-python -m venv .venv
-source .venv/bin/activate   # macOS/Linux
-pip install -r requirements.txt
-cp .env.example .env
+npm install
+cp .env.example .env          # fill AGNES_API_KEY (optional; regex fallback works without it) + DATABASE_URL
+npm run db:push               # create events/tasks tables on Neon
+npm run dev                   # http://localhost:3000
 ```
 
-Open `.env` and add your key:
+## Deploy (Vercel)
 
-```bash
-AGNES_API_KEY=your_agnes_api_key_here
-AGNES_MODEL=agnes-2.0-flash
-```
+1. Import the repo in the Vercel dashboard (or `vercel link`).
+2. Set env vars `AGNES_API_KEY`, `AGNES_MODEL`, `DATABASE_URL`, `APP_URL` for both Production and
+   Preview.
+3. Provision Neon and run `npm run db:push`.
+4. Push branch → open PR → Preview deploys automatically. Merge to `main` → Production.
 
-Run the app:
+## Original (Streamlit) version
 
-```bash
-streamlit run app.py
-```
-
-## How to use
-
-1. Open the app in your browser.
-2. Set your default weekday/weekend study hours in the sidebar.
-3. Add tailoring notes, for example: `I prefer 1h blocks and need more time for coding.`
-4. Upload a course handout PDF/DOCX/TXT/MD.
-5. Click **Extract deadlines and build planner**.
-6. Go to **Calendar** to view the plan.
-7. When plans change, select a date, set your available hours, and click **Apply change and reshuffle**.
-8. Go to **Progress check** to mark checklist items as done.
-9. Download the `.ics` file if you want to import it into Google Calendar or Apple Calendar.
-
-## Notes
-
-- For scanned PDFs, normal text extraction may fail. Run OCR first, then upload the OCR text/PDF.
-- The scheduler is deterministic and deadline-first. The OpenAI call is used to extract structured course data and explain rescheduling in a student-friendly way.
-- The SQLite database is created locally as `terminus.db`.
-- Do not commit `.env` to GitHub.
+The legacy local app (`app.py`, `ai.py`, `parser_utils.py`, `scheduler.py`, `storage.py`) is preserved
+on `main` and documented in the plan above. It runs with `pip install -r requirements.txt && streamlit run app.py`.
